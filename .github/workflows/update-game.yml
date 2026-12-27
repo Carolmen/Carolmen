@@ -16,12 +16,19 @@ jobs:
         with:
           fetch-depth: 2  # 保留最近 2 次提交，支持原地 amend 避免仓库体积膨胀
 
-      - uses: czl9707/gh-space-shooter@v2
+      - uses: actions/setup-python@v6
         with:
-          github-token: ${{ secrets.GH_STATS_TOKEN || secrets.GITHUB_TOKEN }}
-          output-path: 'game.gif'
-          strategy: 'random'
-          no-commit: true
+          python-version: '3.12'
+
+      - name: Generate space shooter game GIF
+        env:
+          GH_TOKEN: ${{ secrets.GH_STATS_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          pip install --quiet gh-space-shooter
+          gh-space-shooter "${{ github.repository_owner }}" \
+            --output game.gif \
+            --strategy random \
+            --fps 40
 
       - name: Commit and push game GIF
         run: |
