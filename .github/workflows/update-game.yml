@@ -14,10 +14,38 @@ jobs:
     steps:
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 2  # 必须包含此项，以便让 Action 正常判断和修改上一次的提交，防止仓库体积膨胀
+          fetch-depth: 2  # 保留最近 2 次提交，支持原地 amend 避免仓库体积膨胀
 
       - uses: czl9707/gh-space-shooter@v2
         with:
-          github-token: ${{ secrets.GITHUB_TOKEN }}
+          github-token: ${{ secrets.GH_STATS_TOKEN || secrets.GITHUB_TOKEN }}
           output-path: 'game.gif'
           strategy: 'random'
+          no-commit: true
+
+      - name: Commit and push game GIF
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+
+          OUTPUT_PATH="game.gif"
+          COMMIT_MSG="Update space shooter game GIF"
+
+          git add "$OUTPUT_PATH"
+
+          LAST_MSG=$(git log -1 --pretty=%s 2>/dev/null || echo "")
+          LAST_FILES=$(git log -1 --name-only --pretty=format: 2>/dev/null | grep -v '^$' || echo "")
+
+          if [ "$LAST_MSG" = "$COMMIT_MSG" ] && [ "$LAST_FILES" = "$OUTPUT_PATH" ]; then
+            echo "Amending previous commit with refreshed author date"
+            git commit --amend --no-edit --date=now
+            git push --force-with-lease
+          else
+            if git diff --staged --quiet; then
+              echo "No changes to commit"
+            else
+              echo "Creating new commit"
+              git commit -m "$COMMIT_MSG"
+              git push
+            fi
+          fi
